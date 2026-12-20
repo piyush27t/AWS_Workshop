@@ -52,12 +52,13 @@ Run this and enter the Access Key ID, Secret Access Key, default region
 
 ```powershell
 aws configure
+aws configure get region
 aws sts get-caller-identity
 ```
 
-The second command should show the AWS account you intend to use. Terraform
-uses the AWS CLI's default profile. Never paste AWS credentials into project
-files or commit them.
+Check that the region is the one you plan to use and that the last command
+shows the AWS account you intend to use. Terraform uses the AWS CLI's default
+profile. Never paste AWS credentials into project files or commit them.
 
 ## 3. Set up Supabase
 
@@ -68,9 +69,46 @@ files or commit them.
    and allow `application/pdf`.
 4. From **Project Settings → API Keys**, copy the project URL and the
    browser-safe anon/publishable key. Keep the service-role key private; add
-   it to AWS Secrets Manager in step 5.
+   it to AWS Secrets Manager in step 6.
 
-## 4. Prepare the project files
+## 4. Set up Bedrock model access
+
+Do this in the same AWS account and region you configured for the AWS CLI.
+This project uses `us-east-1` by default; both models are available there.
+If you choose another region, verify both models are available and use that
+region in every step below.
+
+1. Sign in to the [AWS Console](https://console.aws.amazon.com/) with the
+   account you checked using `aws sts get-caller-identity`.
+2. Use the region selector in the top-right corner to choose `us-east-1`
+   (N. Virginia), or your chosen supported region.
+3. Open **Amazon Bedrock**. In the left menu, choose **Model catalog**.
+4. Search for **Titan Text Embeddings V2**. Open the model and confirm its
+   model ID is `amazon.titan-embed-text-v2:0`. Choose **Open in playground**,
+   enter a short test sentence, and run it.
+5. Return to **Model catalog** and search for **Nova Lite**. Confirm its model
+   ID is `amazon.nova-lite-v1:0`. Open its chat playground, enter a short
+   prompt such as `Reply with READY`, and run it.
+6. If AWS displays terms or an access prompt, review and accept it. In
+   commercial AWS regions, most Bedrock models become available on first use;
+   you may not see a separate “Enable model access” button. These test calls
+   may incur a small charge.
+
+See the AWS model cards for [Titan Text Embeddings V2](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-titan-text-embeddings-v2.html)
+and [Nova Lite](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
+for region availability and model details.
+
+If a model call returns `AccessDeniedException` or an AWS Marketplace
+permission error, ask your AWS administrator to check model availability,
+account/payment prerequisites, and first-use permissions for the IAM
+identity making the initial call:
+`aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe`, and
+`aws-marketplace:ViewSubscriptions`. The Lambda role created by Terraform
+also needs `bedrock:InvokeModel`; Terraform grants that permission for these
+two model IDs. See AWS's
+[model access guide](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html).
+
+## 5. Prepare the project files
 
 These files are already included in the repository. If you are creating them
 manually, use the following contents.
@@ -113,10 +151,10 @@ No `.env` file is needed. The browser values go in `config.js`, AWS
 credentials go through `aws configure`, and the Supabase service-role key
 goes in Secrets Manager.
 
-## 5. Package and deploy AWS resources
+## 6. Package and deploy AWS resources
 
-Enable the two Bedrock models in your chosen AWS region, then run these
-commands from the project root. Replace the region and Supabase project ID:
+Run these commands from the project root. Replace the region and Supabase
+project ID with the same region and project used above:
 
 ```powershell
 if (Test-Path package) { Remove-Item package -Recurse -Force }
@@ -142,7 +180,7 @@ In AWS Secrets Manager, open the secret from the second command and save the
 Supabase **service-role key as plain text**. Never put this key in
 `config.js`, Terraform variables, or Git.
 
-## 6. Configure and run the app
+## 7. Configure and run the app
 
 Edit [config.js](./config.js) and replace all three placeholder strings:
 
