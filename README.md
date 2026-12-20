@@ -1,24 +1,29 @@
-# PDF Q&A workshop
+# PDF Q&A — AWS SBG PICT
 
-Upload a PDF and ask questions about it. Supabase stores the PDF and extracted
-text; AWS Lambda and Bedrock process the document and generate answers.
+Upload a PDF and ask questions about it. The browser uses Supabase Storage;
+AWS Lambda and Bedrock index the document and generate answers.
 
-This workshop creates AWS resources and a public, unauthenticated endpoint.
-Usage may incur charges. Use test documents only; do not expose this demo
-publicly.
+> **Workshop demo:** AWS and Supabase usage may cost money. The upload policy
+> and Lambda URL are public. Use non-sensitive PDFs and do not expose this
+> demo publicly.
 
-## Keep the repo safe
+## Requirements
 
-[.gitignore](./.gitignore) excludes local `.env` files, Python caches,
-`package/`, `function.zip`, and Terraform state/variable files. Keep
-`infra/aws/.terraform.lock.hcl` in the repo so Terraform uses the selected AWS
-provider version. Before pushing, run `git status --short` and make sure no
-credentials or local state files are staged. Never force-add AWS or Supabase
-secrets.
+- Windows 10/11 and PowerShell with `winget`
+- Python 3.12, Terraform 1.5+, and AWS CLI
+- An AWS account with permission to create IAM roles, Lambda functions,
+  Function URLs, and Secrets Manager secrets
+- A Supabase project
+- Bedrock access to `amazon.titan-embed-text-v2:0` and
+  `amazon.nova-lite-v1:0` in the same AWS region
 
-## 1. Install the tools (Windows)
+The Lambda package needs `pypdf` from `requirements.txt`; AWS Lambda provides
+`boto3`.
 
-Open PowerShell and run:
+## 1. Download the project and install tools
+
+Download and extract this repository. Open PowerShell in its root folder and
+install the tools:
 
 ```powershell
 winget install --exact --id Python.Python.3.12
@@ -26,7 +31,7 @@ winget install --exact --id Hashicorp.Terraform
 winget install --exact --id Amazon.AWSCLI
 ```
 
-Close and reopen PowerShell, then check:
+Close and reopen PowerShell, then verify:
 
 ```powershell
 py -3.12 --version
@@ -34,50 +39,84 @@ terraform -version
 aws --version
 ```
 
-Open PowerShell in the downloaded project folder for the remaining steps.
+## 2. Configure AWS CLI credentials
 
-## 2. Configure AWS access
+Create an access key for an IAM user authorized to deploy these resources.
+In the AWS Console, go to **IAM → Users → your user → Security credentials →
+Create access key → Command Line Interface (CLI)**. Do not use root-account
+keys. The IAM identity needs `iam:PassRole` and permissions to manage the
+Lambda, IAM role, Function URL, Secrets Manager, and Bedrock model access.
 
-Create an IAM access key for a workshop user in the AWS Console: **IAM →
-Users → your user → Security credentials → Create access key**. Do not use
-root-account keys. The IAM user needs permission to create Lambda and IAM
-resources (including `iam:PassRole`), Secrets Manager secrets, and Lambda
-Function URLs.
-
-Configure the AWS CLI's default profile. Run this command and enter your
-Access Key ID, Secret Access Key, the Bedrock region (for example,
-`us-east-1`), and `json` when prompted:
+Run this and enter the Access Key ID, Secret Access Key, default region
+(for example `us-east-1`), and `json` when prompted:
 
 ```powershell
 aws configure
-aws configure list
 aws sts get-caller-identity
 ```
 
-The last command should show the AWS account you intend to use. Terraform
-automatically uses these default-profile credentials. Never put AWS keys in
-project files or share them; `aws configure` stores them in your Windows user
-profile.
+The second command should show the AWS account you intend to use. Terraform
+uses the AWS CLI's default profile. Never paste AWS credentials into project
+files or commit them.
 
 ## 3. Set up Supabase
 
 1. Create a Supabase project.
 2. In **SQL Editor**, run [supabase.sql](./supabase.sql) once. Skip this if
    you already ran it for this project.
-3. In **Storage**, create a **private** bucket named `pdfs`; set a 5 MB size
-   limit and allow `application/pdf`.
+3. In **Storage**, create a **private** bucket named `pdfs`; set a 5 MB limit
+   and allow `application/pdf`.
 4. From **Project Settings → API Keys**, copy the project URL and the
-   browser-safe anon/publishable key. Keep the service-role key private; you
-   will add it to AWS Secrets Manager later.
+   browser-safe anon/publishable key. Keep the service-role key private; add
+   it to AWS Secrets Manager in step 5.
 
-## 4. Enable Bedrock models
+## 4. Prepare the project files
 
-In the AWS Console, open **Amazon Bedrock** in your selected region and enable
-access to `amazon.titan-embed-text-v2:0` and `amazon.nova-lite-v1:0`.
+These files are already included in the repository. If you are creating them
+manually, use the following contents.
 
-## 5. Package and deploy
+Create `.gitignore` in the project root:
 
-From the project folder, run:
+```gitignore
+# Local credentials and configuration
+.env
+.env.*
+
+# Python environments, caches, and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Lambda build outputs
+package/
+function.zip
+
+# Local Terraform cache, state, and variable files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+```
+
+Keep `infra/aws/.terraform.lock.hcl` in the repository; it pins the AWS
+provider version. The Lambda dependency file `requirements.txt` contains:
+
+```text
+pypdf
+```
+
+No `.env` file is needed. The browser values go in `config.js`, AWS
+credentials go through `aws configure`, and the Supabase service-role key
+goes in Secrets Manager.
+
+## 5. Package and deploy AWS resources
+
+Enable the two Bedrock models in your chosen AWS region, then run these
+commands from the project root. Replace the region and Supabase project ID:
 
 ```powershell
 if (Test-Path package) { Remove-Item package -Recurse -Force }
@@ -91,47 +130,55 @@ terraform init
 terraform apply -var="aws_region=us-east-1" -var="supabase_url=https://YOUR_PROJECT_ID.supabase.co"
 ```
 
-Replace `us-east-1` and `YOUR_PROJECT_ID` with your region and Supabase project
-ID. Review Terraform's plan and type `yes` when prompted. Copy the
-`function_url` and `supabase_secret_arn` outputs.
+Review the Terraform plan and type `yes` to create the resources. Get the
+outputs:
 
-In AWS Secrets Manager, open the secret matching `supabase_secret_arn` and set
-its value to the Supabase **service-role key as plain text**. Do not put this
-key in `config.js` or Terraform variables.
+```powershell
+terraform output -raw function_url
+terraform output -raw supabase_secret_arn
+```
+
+In AWS Secrets Manager, open the secret from the second command and save the
+Supabase **service-role key as plain text**. Never put this key in
+`config.js`, Terraform variables, or Git.
 
 ## 6. Configure and run the app
 
-Edit [config.js](./config.js) and fill in:
+Edit [config.js](./config.js) and replace all three placeholder strings:
 
-- `API_URL`: the Terraform `function_url` output
-- `SUPABASE_URL`: your Supabase project URL
-- `SUPABASE_ANON_KEY`: your browser-safe anon/publishable key
+```javascript
+window.APP_CONFIG = {
+  API_URL: "PASTE_FUNCTION_URL_HERE",
+  SUPABASE_URL: "https://YOUR_PROJECT_ID.supabase.co",
+  SUPABASE_ANON_KEY: "PASTE_BROWSER_SAFE_ANON_KEY_HERE",
+};
+```
 
-Open a new PowerShell window in the project folder and start a local web
+Open a new PowerShell window in the project root and start the local web
 server:
 
 ```powershell
 py -3.12 -m http.server 8000
 ```
 
-Open <http://localhost:8000>, upload a text-based PDF under 5 MB, and ask a
-question. Keep the PowerShell window open while using the app.
+Open <http://localhost:8000>, choose a text-based PDF under 5 MB, and ask a
+question. Keep the server window open.
 
 ## Common fixes
 
 - **A command is not recognized:** reopen PowerShell after installing tools.
-- **`winget` is not recognized:** install or update **App Installer** from the
-  Microsoft Store, then reopen PowerShell.
-- **AWS credentials or access denied:** rerun `aws configure`; check the
-  selected AWS account and IAM permissions with `aws sts get-caller-identity`.
+- **`winget` is not recognized:** install or update **App Installer** from
+  the Microsoft Store, then reopen PowerShell.
+- **AWS credentials or access denied:** rerun `aws configure` and verify the
+  account with `aws sts get-caller-identity`; check IAM permissions.
 - **Bedrock access denied:** enable both models in the same region used by
   Terraform.
-- **Upload fails:** check the `pdfs` bucket, its size/type limits, the SQL
-  policy, and the URL/key in `config.js`.
-- **Lambda cannot access Supabase:** confirm the service-role key was saved as
-  plain text in the Terraform-created Secrets Manager secret.
+- **PDF upload fails:** check the private `pdfs` bucket, its size/type
+  limits, the SQL policy, and the values in `config.js`.
+- **Lambda cannot access Supabase:** check that the service-role key was saved
+  as plain text in the Terraform-created secret.
 
-## When finished
+## Clean up
 
 From `infra\aws`, run `terraform destroy` to remove the AWS resources. Remove
 uploaded PDFs and indexed rows from Supabase separately.

@@ -1,4 +1,22 @@
-﻿.terraform/
+# Local credentials and configuration
+.env
+.env.*
+
+# Python environments, caches, and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Lambda build outputs
+package/
+function.zip
+
+# Local Terraform cache, state, and variable files
+.terraform/
 *.tfstate
 *.tfstate.*
-.terraform.lock.hcl
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
