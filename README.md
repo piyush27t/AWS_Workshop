@@ -7,6 +7,15 @@ This workshop creates AWS resources and a public, unauthenticated endpoint.
 Usage may incur charges. Use test documents only; do not expose this demo
 publicly.
 
+## Keep the repo safe
+
+[.gitignore](./.gitignore) excludes local `.env` files, Python caches,
+`package/`, `function.zip`, and Terraform state/variable files. Keep
+`infra/aws/.terraform.lock.hcl` in the repo so Terraform uses the selected AWS
+provider version. Before pushing, run `git status --short` and make sure no
+credentials or local state files are staged. Never force-add AWS or Supabase
+secrets.
+
 ## 1. Install the tools (Windows)
 
 Open PowerShell and run:
