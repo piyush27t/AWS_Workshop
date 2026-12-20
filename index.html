@@ -3,51 +3,710 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ask your PDF</title>
+    <meta
+      name="description"
+      content="Upload a PDF and ask questions with the AWS SBG PICT workshop app."
+    />
+    <meta name="theme-color" content="#0c1022" />
+    <title>PDF Q&amp;A | AWS SBG PICT</title>
     <script src="config.js"></script>
     <style>
-      body { max-width: 680px; margin: 3rem auto; padding: 0 1rem; font: 16px system-ui; }
-      form { display: flex; gap: .5rem; }
-      input { flex: 1; padding: .7rem; }
-      button { padding: .7rem 1rem; }
-      #answer { white-space: pre-wrap; line-height: 1.5; }
+      :root {
+        color-scheme: dark;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        background: #0c1022;
+        color: #eef2f8;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        --panel: #121a2b;
+        --panel-raised: #172136;
+        --line: #263248;
+        --ink: #eef2f8;
+        --muted: #9ba8bd;
+        --subtle: #718099;
+        --orange: #ff9900;
+        --orange-light: #ffb13b;
+        --green: #63d7a2;
+        --red: #ff817d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        background:
+          radial-gradient(
+            ellipse 43rem 31rem at 8% 8%,
+            rgb(92 79 238 / 24%),
+            transparent 72%
+          ),
+          radial-gradient(
+            ellipse 40rem 29rem at 92% 18%,
+            rgb(0 190 220 / 17%),
+            transparent 70%
+          ),
+          radial-gradient(
+            ellipse 45rem 30rem at 52% 105%,
+            rgb(120 58 194 / 19%),
+            transparent 72%
+          ),
+          linear-gradient(135deg, #0c1022 0%, #11182d 52%, #0b1928 100%);
+        background-attachment: fixed;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      .upload-zone:focus-within {
+        outline: 3px solid rgb(255 153 0 / 48%);
+        outline-offset: 3px;
+      }
+
+      .page-shell {
+        width: min(100% - 40px, 1060px);
+        margin: 0 auto;
+      }
+
+      .site-header {
+        display: flex;
+        min-height: 64px;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid rgb(91 108 148 / 34%);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        display: block;
+        width: 40px;
+        height: 40px;
+        flex: 0 0 auto;
+        object-fit: contain;
+      }
+
+      .brand-name {
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.015em;
+      }
+
+      .header-label {
+        color: var(--subtle);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.14em;
+      }
+
+      main {
+        padding: 21px 0 25px;
+      }
+
+      .hero {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 17px;
+      }
+
+      .eyebrow {
+        margin: 0 0 4px;
+        color: var(--orange-light);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        color: var(--ink);
+        font-size: clamp(26px, 4vw, 36px);
+        font-weight: 760;
+        letter-spacing: -0.055em;
+        line-height: 1.1;
+      }
+
+      .hero-note {
+        margin: 0 0 3px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .workspace {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: rgb(17 25 44 / 93%);
+        box-shadow:
+          0 24px 70px rgb(0 0 0 / 30%),
+          0 0 60px rgb(84 74 208 / 10%);
+      }
+
+      .workflow {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 14px;
+        padding: 16px;
+      }
+
+      .workflow-card {
+        min-width: 0;
+        border: 1px solid #33415f;
+        border-radius: 13px;
+        background: linear-gradient(145deg, #1a2540, #151e33);
+        padding: 15px;
+      }
+
+      .card-heading {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 12px;
+      }
+
+      .step-number {
+        display: grid;
+        width: 23px;
+        height: 23px;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 7px;
+        background: rgb(255 153 0 / 13%);
+        color: var(--orange-light);
+        font-size: 10px;
+        font-weight: 800;
+      }
+
+      h2 {
+        margin: 0;
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 720;
+        letter-spacing: -0.01em;
+      }
+
+      .card-hint {
+        margin-left: auto;
+        color: var(--subtle);
+        font-size: 10px;
+      }
+
+      .upload-zone {
+        position: relative;
+        display: flex;
+        min-height: 88px;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        border: 1px dashed #526181;
+        border-radius: 10px;
+        background: rgb(12 19 36 / 76%);
+        padding: 12px;
+        cursor: pointer;
+        transition:
+          border-color 150ms ease,
+          background 150ms ease;
+      }
+
+      .upload-zone:hover {
+        border-color: var(--orange);
+        background: #202b49;
+      }
+
+      .upload-icon {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 10px;
+        background: rgb(255 153 0 / 13%);
+        color: var(--orange-light);
+      }
+
+      .upload-copy {
+        display: grid;
+        gap: 4px;
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .upload-hint {
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 450;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+
+      .file-summary {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 7px;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .file-summary[hidden] {
+        display: none;
+      }
+
+      .file-icon {
+        flex: 0 0 auto;
+        color: var(--orange-light);
+      }
+
+      #file-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .button {
+        display: inline-flex;
+        min-height: 39px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 0;
+        border-radius: 9px;
+        padding: 0 14px;
+        font-size: 12px;
+        font-weight: 750;
+        transition:
+          background 150ms ease,
+          opacity 150ms ease;
+      }
+
+      .button:disabled {
+        cursor: not-allowed;
+        opacity: 0.43;
+      }
+
+      .button-primary {
+        background: var(--orange);
+        color: #17120a;
+      }
+
+      .button-primary:not(:disabled):hover {
+        background: #ffad2e;
+      }
+
+      .button-secondary {
+        background: #28354c;
+        color: #eaf0f9;
+      }
+
+      .button-secondary:not(:disabled):hover {
+        background: #35445e;
+      }
+
+      .upload-button {
+        width: 100%;
+        margin-top: 10px;
+      }
+
+      .question-form {
+        display: flex;
+        gap: 8px;
+      }
+
+      .question-input {
+        width: 100%;
+        min-width: 0;
+        height: 40px;
+        border: 1px solid #3b4a69;
+        border-radius: 9px;
+        background: #10192d;
+        padding: 0 11px;
+        color: var(--ink);
+        font-size: 12px;
+      }
+
+      .question-input::placeholder {
+        color: #78869d;
+      }
+
+      .question-input:focus {
+        border-color: var(--orange);
+        outline: 0;
+        box-shadow: 0 0 0 3px rgb(255 153 0 / 12%);
+      }
+
+      .question-input:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .question-note {
+        min-height: 14px;
+        margin: 9px 0 0;
+        color: var(--subtle);
+        font-size: 10px;
+      }
+
+      .status {
+        min-height: 17px;
+        margin: 0 18px 9px;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.5;
+      }
+
+      .status[data-state="success"] {
+        color: var(--green);
+      }
+
+      .status[data-state="error"] {
+        color: var(--red);
+      }
+
+      .answer-card {
+        margin: 0 16px 16px;
+        border: 1px solid #33415f;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #131d33, #10192d);
+        padding: 12px 14px;
+      }
+
+      .answer-heading {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--orange-light);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      #answer {
+        max-height: 112px;
+        min-height: 19px;
+        overflow-y: auto;
+        margin: 7px 0 0;
+        color: #d7dfec;
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+      }
+
+      @media (max-width: 620px) {
+        .page-shell {
+          width: min(100% - 28px, 500px);
+        }
+
+        .site-header {
+          min-height: 58px;
+        }
+
+        .header-label {
+          font-size: 9px;
+        }
+
+        main {
+          padding-top: 17px;
+        }
+
+        .hero {
+          display: block;
+          margin-bottom: 13px;
+        }
+
+        .hero-note {
+          margin-top: 5px;
+        }
+
+        .workflow {
+          grid-template-columns: 1fr;
+          gap: 10px;
+          padding: 11px;
+        }
+
+        .workflow-card {
+          padding: 12px;
+        }
+
+        .answer-card {
+          margin: 0 11px 11px;
+        }
+
+        .status {
+          margin-right: 13px;
+          margin-left: 13px;
+        }
+      }
+
+      @media (max-width: 380px) {
+        .header-label {
+          max-width: 95px;
+          text-align: right;
+        }
+
+        .question-form {
+          flex-direction: column;
+        }
+
+        .question-form .button {
+          width: 100%;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
     </style>
   </head>
   <body>
-    <h1>Ask your PDF</h1>
-    <form id="upload-form">
-      <input id="pdf" type="file" accept="application/pdf,.pdf" required />
-      <button>Upload PDF</button>
-    </form>
-    <form id="form">
-      <input id="question" placeholder="Ask a question about the document" required />
-      <button>Ask</button>
-    </form>
-    <p id="status" role="status"></p>
-    <p id="answer"></p>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="./" aria-label="AWS SBG PICT PDF Q and A">
+          <img
+            class="brand-mark"
+            src="assets/aws-sbg-program-icon-mint.png"
+            alt=""
+            width="40"
+            height="40"
+          />
+          <span class="brand-name">AWS SBG PICT</span>
+        </a>
+        <span class="header-label">PDF Q&amp;A WORKSHOP</span>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">AWS SBG PICT</p>
+            <h1 id="page-title">Ask your PDF</h1>
+          </div>
+          <p class="hero-note">Upload a document. Ask anything.</p>
+        </section>
+
+        <section class="workspace" aria-label="PDF question and answer workspace">
+          <div class="workflow">
+            <section class="workflow-card" aria-labelledby="upload-title">
+              <div class="card-heading">
+                <span class="step-number">01</span>
+                <h2 id="upload-title">Upload a PDF</h2>
+                <span class="card-hint">Up to 5 MB</span>
+              </div>
+
+              <form id="upload-form">
+                <label class="upload-zone" for="pdf">
+                  <span class="upload-icon" aria-hidden="true">
+                    <svg
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M12 16V4m0 0L7 9m5-5 5 5" />
+                      <path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" />
+                    </svg>
+                  </span>
+                  <span class="upload-copy">
+                    Choose a text-based PDF
+                    <span class="upload-hint">PDF format · Maximum 5 MB</span>
+                  </span>
+                  <input
+                    class="visually-hidden"
+                    id="pdf"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    aria-label="Choose a PDF file"
+                    required
+                  />
+                </label>
+
+                <div class="file-summary" id="file-summary" hidden>
+                  <svg
+                    class="file-icon"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6" />
+                  </svg>
+                  <span id="file-name"></span>
+                </div>
+
+                <button class="button button-primary upload-button" id="upload-button">
+                  Upload and index
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14m-7-7 7 7-7 7" />
+                  </svg>
+                </button>
+              </form>
+            </section>
+
+            <section class="workflow-card" aria-labelledby="question-title">
+              <div class="card-heading">
+                <span class="step-number">02</span>
+                <h2 id="question-title">Ask a question</h2>
+              </div>
+              <form id="question-form" class="question-form">
+                <label class="visually-hidden" for="question">
+                  Your question about the PDF
+                </label>
+                <input
+                  class="question-input"
+                  id="question"
+                  type="text"
+                  placeholder="What would you like to know?"
+                  autocomplete="off"
+                  required
+                  disabled
+                />
+                <button
+                  class="button button-secondary"
+                  id="ask-button"
+                  type="submit"
+                  disabled
+                >
+                  Ask
+                </button>
+              </form>
+              <p class="question-note" id="question-note">
+                Upload and index a PDF to start asking.
+              </p>
+            </section>
+          </div>
+
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+
+          <section class="answer-card" aria-labelledby="answer-title">
+            <div class="answer-heading" id="answer-title">
+              Answer
+            </div>
+            <p id="answer" aria-live="polite">
+              Your answer will appear here.
+            </p>
+          </section>
+        </section>
+      </main>
+    </div>
+
     <script>
-      const { API_URL, SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG || {};
-      const form = document.querySelector("#form");
+      const { API_URL, SUPABASE_URL, SUPABASE_ANON_KEY } =
+        window.APP_CONFIG || {};
       const uploadForm = document.querySelector("#upload-form");
+      const questionForm = document.querySelector("#question-form");
+      const pdfInput = document.querySelector("#pdf");
+      const questionInput = document.querySelector("#question");
+      const uploadButton = document.querySelector("#upload-button");
+      const askButton = document.querySelector("#ask-button");
+      const fileSummary = document.querySelector("#file-summary");
+      const fileName = document.querySelector("#file-name");
+      const questionNote = document.querySelector("#question-note");
       const status = document.querySelector("#status");
       const answer = document.querySelector("#answer");
       let activeSourceId = "";
 
+      function setStatus(message, state = "") {
+        status.textContent = message;
+        status.dataset.state = state;
+      }
+
+      function setQuestionEnabled(enabled) {
+        questionInput.disabled = !enabled;
+        askButton.disabled = !enabled;
+        questionNote.textContent = enabled
+          ? "Ask anything about the indexed PDF."
+          : "Upload and index a PDF to start asking.";
+      }
+
+      pdfInput.addEventListener("change", () => {
+        const file = pdfInput.files[0];
+        fileSummary.hidden = !file;
+        fileName.textContent = file ? file.name : "";
+        if (file) {
+          activeSourceId = "";
+          setQuestionEnabled(false);
+          answer.textContent = "Upload and index this PDF to see answers here.";
+          setStatus("New PDF selected. Upload it to continue.");
+        }
+      });
+
       uploadForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!API_URL || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
-          status.textContent = "Set the project values in config.js first.";
+          setStatus("Add your project values to config.js before uploading.", "error");
           return;
         }
-        const file = document.querySelector("#pdf").files[0];
+
+        const file = pdfInput.files[0];
         if (!file || file.size > 5 * 1024 * 1024) {
-          status.textContent = "Choose a PDF smaller than 5 MB.";
+          setStatus("Choose a PDF smaller than 5 MB.", "error");
           return;
         }
+
         activeSourceId = "";
-        answer.textContent = "";
+        setQuestionEnabled(false);
+        uploadButton.disabled = true;
+        answer.textContent = "Your answer will appear here.";
         const path = `pdf/${crypto.randomUUID()}.pdf`;
-        status.textContent = "Uploading and indexing...";
+        setStatus("Uploading and indexing...");
+
         try {
           const upload = await fetch(
             `${SUPABASE_URL}/storage/v1/object/pdfs/${path}`,
@@ -61,52 +720,81 @@
               body: file,
             },
           );
-          if (!upload.ok) throw new Error("PDF upload failed.");
+          if (!upload.ok) {
+            throw new Error("PDF upload failed. Check Supabase settings.");
+          }
+
           const result = await fetch(API_URL, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ action: "ingest", path }),
           });
           const data = await result.json();
-          if (!result.ok) throw new Error(data.error || "Indexing failed.");
+          if (!result.ok) throw new Error(data.error || "PDF indexing failed.");
+
           activeSourceId = path.slice(4, -4);
-          answer.textContent = "";
-          status.textContent = data.message;
+          setQuestionEnabled(true);
+          questionInput.focus();
+          setStatus(data.message, "success");
         } catch (error) {
-          status.textContent = error.message;
+          setStatus(
+            error instanceof Error ? error.message : "PDF upload failed.",
+            "error",
+          );
+        } finally {
+          uploadButton.disabled = false;
         }
       });
 
-      form.addEventListener("submit", async (event) => {
+      questionForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!API_URL) {
-          status.textContent = "Set the Lambda URL in config.js first.";
+          setStatus("Set the Lambda URL in config.js first.", "error");
           return;
         }
         if (!activeSourceId) {
-          status.textContent = "Upload a PDF before asking questions.";
+          setStatus("Upload and index a PDF before asking questions.", "error");
           return;
         }
-        status.textContent = "Thinking...";
+
+        const question = questionInput.value.trim();
+        if (!question) {
+          questionInput.focus();
+          return;
+        }
+
+        askButton.disabled = true;
         answer.textContent = "";
+        setStatus("Preparing your answer...");
+
         try {
           const result = await fetch(API_URL, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               action: "ask",
-              question: document.querySelector("#question").value,
+              question,
               source_id: activeSourceId,
             }),
           });
           const data = await result.json();
-          if (!result.ok) throw new Error(data.error || "Request failed");
+          if (!result.ok) throw new Error(data.error || "The request failed.");
+
           answer.textContent = data.answer;
-          status.textContent = "";
+          setStatus("Answer ready.", "success");
         } catch (error) {
-          status.textContent = error.message;
+          setStatus(
+            error instanceof Error ? error.message : "The request failed.",
+            "error",
+          );
+        } finally {
+          askButton.disabled = !activeSourceId;
         }
       });
+
+      if (!API_URL || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
+        setStatus("Set the app values in config.js to get started.", "error");
+      }
     </script>
   </body>
 </html>
