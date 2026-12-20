@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ask your PDF</title>
+    <script src="config.js"></script>
+    <style>
+      body { max-width: 680px; margin: 3rem auto; padding: 0 1rem; font: 16px system-ui; }
+      form { display: flex; gap: .5rem; }
+      input { flex: 1; padding: .7rem; }
+      button { padding: .7rem 1rem; }
+      #answer { white-space: pre-wrap; line-height: 1.5; }
+    </style>
+  </head>
+  <body>
+    <h1>Ask your PDF</h1>
+    <form id="upload-form">
+      <input id="pdf" type="file" accept="application/pdf,.pdf" required />
+      <button>Upload PDF</button>
+    </form>
+    <form id="form">
+      <input id="question" placeholder="Ask a question about the document" required />
+      <button>Ask</button>
+    </form>
+    <p id="status" role="status"></p>
+    <p id="answer"></p>
+    <script>
+      const { API_URL, SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG || {};
+      const form = document.querySelector("#form");
+      const uploadForm = document.querySelector("#upload-form");
+      const status = document.querySelector("#status");
+      const answer = document.querySelector("#answer");
+      let activeSourceId = "";
+
+      uploadForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!API_URL || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
+          status.textContent = "Set the project values in config.js first.";
+          return;
+        }
+        const file = document.querySelector("#pdf").files[0];
+        if (!file || file.size > 5 * 1024 * 1024) {
+          status.textContent = "Choose a PDF smaller than 5 MB.";
+          return;
+        }
+        activeSourceId = "";
+        answer.textContent = "";
+        const path = `pdf/${crypto.randomUUID()}.pdf`;
+        status.textContent = "Uploading and indexing...";
+        try {
+          const upload = await fetch(
+            `${SUPABASE_URL}/storage/v1/object/pdfs/${path}`,
+            {
+              method: "POST",
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+                "content-type": "application/pdf",
+              },
+              body: file,
+            },
+          );
+          if (!upload.ok) throw new Error("PDF upload failed.");
+          const result = await fetch(API_URL, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: "ingest", path }),
+          });
+          const data = await result.json();
+          if (!result.ok) throw new Error(data.error || "Indexing failed.");
+          activeSourceId = path.slice(4, -4);
+          answer.textContent = "";
+          status.textContent = data.message;
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!API_URL) {
+          status.textContent = "Set the Lambda URL in config.js first.";
+          return;
+        }
+        if (!activeSourceId) {
+          status.textContent = "Upload a PDF before asking questions.";
+          return;
+        }
+        status.textContent = "Thinking...";
+        answer.textContent = "";
+        try {
+          const result = await fetch(API_URL, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              action: "ask",
+              question: document.querySelector("#question").value,
+              source_id: activeSourceId,
+            }),
+          });
+          const data = await result.json();
+          if (!result.ok) throw new Error(data.error || "Request failed");
+          answer.textContent = data.answer;
+          status.textContent = "";
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      });
+    </script>
+  </body>
+</html>
